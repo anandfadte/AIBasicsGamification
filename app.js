@@ -2,9 +2,25 @@
   const OPTION_KEYS = ["A", "B", "C", "D"];
   const OPTION_COLORS = ["#4f46e5", "#059669", "#d97706", "#e11d48"];
 
+  const AVATARS = ["⚡", "🧠", "⚙️", "🔬", "📡", "🧮", "🛰️", "🔭", "💡", "🧬", "🤖", "📐"];
+  const BADGE_COLORS = [
+    "#6366f1", "#0ea5e9", "#10b981", "#f59e0b",
+    "#ec4899", "#8b5cf6", "#14b8a6", "#f97316"
+  ];
+  const PEER_ICE_CONFIG = {
+    iceServers: [
+      { urls: "stun:stun.l.google.com:19302" },
+      { urls: "stun:stun1.l.google.com:19302" }
+    ]
+  };
+
   const state = {
     mode: "landing", // 'landing' | 'host' | 'student' | 'solo'
+    backendMode: null, // 'node' | 'peer'
     ws: null,
+    peer: null,
+    peerConn: null,
+    peerHost: null,
     pin: null,
     hostSecret: null,
     playerId: null,
@@ -99,18 +115,30 @@
       .replace(/"/g, "&quot;");
   }
 
+  function getBaseUrl() {
+    const cleanPath = location.pathname.replace(/index\.html$/, "");
+    return `${location.origin}${cleanPath.endsWith("/") ? cleanPath : `${cleanPath}/`}`;
+  }
+
   // ==================== LANDING & DISCOVERY ====================
   async function loadServerInfo() {
     try {
       const res = await fetch("./api/info");
-      if (!res.ok) return;
+      if (!res.ok) {
+        state.backendMode = "peer";
+        return;
+      }
       const contentType = res.headers.get("content-type") || "";
-      if (!contentType.includes("application/json")) return;
+      if (!contentType.includes("application/json")) {
+        state.backendMode = "peer";
+        return;
+      }
       const info = await res.json();
+      state.backendMode = "node";
       state.serverInfo = info;
       renderActiveRooms(info.activeRooms || []);
     } catch {
-      // Ignore transient poll errors or static hosting
+      state.backendMode = "peer";
     }
   }
 
@@ -184,9 +212,506 @@
   }
 
   function wsSend(payload) {
+    if (state.backendMode === "peer") {
+      if (state.mode === "host" && state.peerHost) {
+        handlePeerHostCommand(payload);
+      } else if (state.mode === "student" && state.peerConn && state.peerConn.open) {
+        state.peerConn.send(payload);
+      }
+      return;
+    }
     if (state.ws && state.ws.readyState === 1) {
       state.ws.send(JSON.stringify(payload));
     }
+  }
+
+  // ==================== SERVERLESS PEERJS MULTIPLAYER ====================
+  function cleanupPeer() {
+    if (state.peerHost && state.peerHost.timerHandle) {
+      clearTimeout(state.peerHost.timerHandle);
+    }
+    if (state.peerConn) {
+      try { state.peerConn.close(); } catch {}
+      state.peerConn = null;
+    }
+    if (state.peer) {
+      try { state.peer.destroy(); } catch {}
+      state.peer = null;
+    }
+    state.peerHost = null;
+  }
+
+  function peerSend(conn, payload) {
+    if (conn && conn.open) {
+      conn.send(payload);
+    }
+  }
+
+  function getPeerRankedPlayers(room) {
+    return Array.from(room.players.values())
+      .map((p) => ({
+        id: p.id,
+        name: p.name,
+        avatar: p.avatar,
+        color: p.color,
+        score: p.score,
+        streak: p.streak,
+        correctCount: p.correctCount,
+        totalResponseMs: p.totalResponseMs,
+        connected: Boolean(p.conn && p.conn.open)
+      }))
+      .sort((a, b) => (b.score !== a.score ? b.score - a.score : a.totalResponseMs - b.totalResponseMs));
+  }
+
+  function peerBroadcastPlayers(room) {
+    const ranked = getPeerRankedPlayers(room);
+    const payload = {
+      type: "roster_update",
+      pin: room.pin,
+      state: room.state,
+      playerCount: ranked.length,
+      players: ranked
+    };
+    handleServerMessage(payload);
+    for (const p of room.players.values()) {
+      peerSend(p.conn, payload);
+    }
+  }
+
+  function peerStartQuestion(room, index) {
+    if (room.timerHandle) {
+      clearTimeout(room.timerHandle);
+      room.timerHandle = null;
+    }
+    if (index >= room.questions.length) {
+      peerFinishGame(room);
+      return;
+    }
+    const q = room.questions[index];
+    room.state = "question";
+    room.currentIndex = index;
+    room.answers.clear();
+    room.questionStartedAt = Date.now();
+    room.questionEndsAt = room.questionStartedAt + q.timeLimit * 1000;
+
+    const payload = {
+      type: "question_start",
+      questionIndex: index,
+      totalQuestions: room.questions.length,
+      topic: q.topic,
+      question: q.question,
+      codeSnippet: q.codeSnippet || null,
+      options: q.options,
+      timeLimit: q.timeLimit,
+      startedAt: room.questionStartedAt,
+      endsAt: room.questionEndsAt,
+      answeredCount: 0,
+      totalPlayers: room.players.size
+    };
+    handleServerMessage(payload);
+    for (const p of room.players.values()) {
+      peerSend(p.conn, payload);
+    }
+
+    room.timerHandle = setTimeout(() => {
+      peerRevealAnswer(room);
+    }, q.timeLimit * 1000 + 150);
+  }
+
+  function peerRevealAnswer(room) {
+    if (room.state !== "question") return;
+    if (room.timerHandle) {
+      clearTimeout(room.timerHandle);
+      room.timerHandle = null;
+    }
+    room.state = "reveal";
+
+    const q = room.questions[room.currentIndex];
+    const counts = [0, 0, 0, 0];
+    let correctPlayers = 0;
+    for (const ans of room.answers.values()) {
+      if (ans.optionIndex >= 0 && ans.optionIndex < 4) counts[ans.optionIndex] += 1;
+      if (ans.isCorrect) correctPlayers += 1;
+    }
+    for (const p of room.players.values()) {
+      if (!room.answers.has(p.id)) p.streak = 0;
+    }
+
+    room.questionStats[room.currentIndex] = {
+      id: q.id,
+      topic: q.topic,
+      question: q.question,
+      correctIndex: q.correctIndex,
+      counts,
+      totalAnswered: room.answers.size,
+      correctPlayers
+    };
+
+    const leaderboard = getPeerRankedPlayers(room);
+    handleServerMessage({
+      type: "question_reveal",
+      questionIndex: room.currentIndex,
+      totalQuestions: room.questions.length,
+      correctIndex: q.correctIndex,
+      explanation: q.explanation,
+      counts,
+      totalAnswered: room.answers.size,
+      totalPlayers: room.players.size,
+      leaderboard
+    });
+
+    for (const p of room.players.values()) {
+      const ans = room.answers.get(p.id);
+      const rank = leaderboard.findIndex((item) => item.id === p.id) + 1;
+      peerSend(p.conn, {
+        type: "question_reveal",
+        questionIndex: room.currentIndex,
+        totalQuestions: room.questions.length,
+        correctIndex: q.correctIndex,
+        explanation: q.explanation,
+        counts,
+        leaderboard: leaderboard.slice(0, 5),
+        personal: {
+          answered: Boolean(ans),
+          selectedOption: ans ? ans.optionIndex : null,
+          isCorrect: ans ? ans.isCorrect : false,
+          pointsEarned: ans ? ans.points : 0,
+          streakBonus: ans ? ans.streakBonus : 0,
+          totalScore: p.score,
+          streak: p.streak,
+          rank
+        }
+      });
+    }
+  }
+
+  function peerFinishGame(room) {
+    if (room.timerHandle) {
+      clearTimeout(room.timerHandle);
+      room.timerHandle = null;
+    }
+    room.state = "finished";
+    const leaderboard = getPeerRankedPlayers(room);
+    const payload = {
+      type: "game_finished",
+      totalQuestions: room.questions.length,
+      leaderboard,
+      questionStats: room.questionStats
+    };
+    handleServerMessage(payload);
+    for (const p of room.players.values()) {
+      const rank = leaderboard.findIndex((item) => item.id === p.id) + 1;
+      peerSend(p.conn, {
+        ...payload,
+        personalRank: rank,
+        personalScore: p.score,
+        personalCorrect: p.correctCount
+      });
+    }
+  }
+
+  function handlePeerHostCommand(msg) {
+    const room = state.peerHost;
+    if (!room) return;
+    if (msg.type === "start_quiz" && room.state === "lobby") {
+      peerStartQuestion(room, 0);
+    } else if (msg.type === "end_question" && room.state === "question") {
+      peerRevealAnswer(room);
+    } else if (msg.type === "next_question" && room.state === "reveal") {
+      peerStartQuestion(room, room.currentIndex + 1);
+    } else if (msg.type === "play_again") {
+      if (room.timerHandle) clearTimeout(room.timerHandle);
+      room.state = "lobby";
+      room.currentIndex = -1;
+      room.answers.clear();
+      room.questionStats = [];
+      for (const p of room.players.values()) {
+        p.score = 0;
+        p.streak = 0;
+        p.correctCount = 0;
+        p.totalResponseMs = 0;
+      }
+      const ranked = getPeerRankedPlayers(room);
+      const resetPayload = { type: "game_reset", pin: room.pin, players: ranked };
+      handleServerMessage(resetPayload);
+      for (const p of room.players.values()) peerSend(p.conn, resetPayload);
+    } else if (msg.type === "kick_player") {
+      const target = room.players.get(msg.playerId);
+      if (target) {
+        peerSend(target.conn, { type: "kicked", message: "You were removed from the lobby by the host." });
+        try { if (target.conn) target.conn.close(); } catch {}
+        room.players.delete(msg.playerId);
+        peerBroadcastPlayers(room);
+      }
+    }
+  }
+
+  function handlePeerStudentMessage(room, conn, msg) {
+    if (msg.type === "student_join") {
+      const rawName = String(msg.name || "").trim().replace(/\s+/g, " ");
+      if (!rawName || rawName.length > 24) {
+        peerSend(conn, { type: "join_error", message: "Please enter a name between 1 and 24 characters." });
+        return;
+      }
+      let player = null;
+      if (msg.playerId && room.players.has(msg.playerId)) {
+        player = room.players.get(msg.playerId);
+      } else {
+        for (const existing of room.players.values()) {
+          if (existing.name.toLowerCase() === rawName.toLowerCase()) {
+            if (existing.conn && existing.conn.open) {
+              peerSend(conn, {
+                type: "join_error",
+                message: `"${existing.name}" is already in this session. Try adding an initial or number!`
+              });
+              return;
+            }
+            player = existing;
+            break;
+          }
+        }
+      }
+      if (!player) {
+        if (room.state === "finished") {
+          peerSend(conn, { type: "join_error", message: "This quiz has already finished." });
+          return;
+        }
+        const playerId = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+        const idx = room.players.size;
+        player = {
+          id: playerId,
+          name: rawName,
+          avatar: AVATARS[idx % AVATARS.length],
+          color: BADGE_COLORS[idx % BADGE_COLORS.length],
+          score: 0,
+          streak: 0,
+          correctCount: 0,
+          totalResponseMs: 0,
+          conn
+        };
+        room.players.set(playerId, player);
+      } else {
+        player.conn = conn;
+        player.name = rawName;
+      }
+
+      conn._playerId = player.id;
+      const ranked = getPeerRankedPlayers(room);
+      peerSend(conn, {
+        type: "student_joined",
+        pin: room.pin,
+        playerId: player.id,
+        name: player.name,
+        avatar: player.avatar,
+        color: player.color,
+        score: player.score,
+        state: room.state,
+        totalQuestions: room.questions.length,
+        players: ranked
+      });
+
+      if (room.state === "question") {
+        const q = room.questions[room.currentIndex];
+        peerSend(conn, {
+          type: "question_start",
+          questionIndex: room.currentIndex,
+          totalQuestions: room.questions.length,
+          topic: q.topic,
+          question: q.question,
+          codeSnippet: q.codeSnippet || null,
+          options: q.options,
+          timeLimit: q.timeLimit,
+          startedAt: room.questionStartedAt,
+          endsAt: room.questionEndsAt,
+          answeredCount: room.answers.size,
+          totalPlayers: room.players.size
+        });
+      }
+      peerBroadcastPlayers(room);
+      return;
+    }
+
+    if (msg.type === "submit_answer" && conn._playerId) {
+      const player = room.players.get(conn._playerId);
+      if (!player || room.state !== "question" || room.answers.has(player.id)) return;
+      const opt = msg.optionIndex;
+      if (typeof opt !== "number" || opt < 0 || opt > 3) return;
+
+      const q = room.questions[room.currentIndex];
+      const totalMs = q.timeLimit * 1000;
+      const elapsedMs = Math.max(0, Math.min(totalMs, Date.now() - room.questionStartedAt));
+      const remainingMs = Math.max(0, totalMs - elapsedMs);
+      const isCorrect = opt === q.correctIndex;
+      let points = 0;
+      let streakBonus = 0;
+      if (isCorrect) {
+        player.streak += 1;
+        player.correctCount += 1;
+        streakBonus = Math.min(player.streak - 1, 5) * 50;
+        points = 600 + Math.round(400 * (remainingMs / totalMs)) + streakBonus;
+        player.score += points;
+      } else {
+        player.streak = 0;
+      }
+      player.totalResponseMs += elapsedMs;
+      room.answers.set(player.id, { optionIndex: opt, elapsedMs, isCorrect, points, streakBonus });
+
+      peerSend(conn, {
+        type: "answer_locked",
+        optionIndex: opt,
+        answeredCount: room.answers.size,
+        totalPlayers: room.players.size
+      });
+      const countUpdate = {
+        type: "answer_progress",
+        answeredCount: room.answers.size,
+        totalPlayers: room.players.size
+      };
+      handleServerMessage(countUpdate);
+      for (const p of room.players.values()) {
+        if (p.id !== player.id) peerSend(p.conn, countUpdate);
+      }
+
+      const connectedCount = Array.from(room.players.values()).filter((p) => p.conn && p.conn.open).length;
+      if (connectedCount > 0 && room.answers.size >= connectedCount) {
+        setTimeout(() => {
+          if (room.state === "question") peerRevealAnswer(room);
+        }, 350);
+      }
+    }
+  }
+
+  async function createPeerHostRoom() {
+    if (typeof Peer === "undefined") {
+      alert("PeerJS could not load. Please check your internet connection and refresh.");
+      return;
+    }
+    cleanupPeer();
+    const res = await fetch("./questions.json");
+    const questions = await res.json();
+
+    const btn = $("hostCreateBtn");
+    btn.disabled = true;
+    btn.textContent = "Creating Room…";
+
+    const tryOpen = (attemptsLeft) => {
+      const pin = String(Math.floor(100000 + Math.random() * 900000));
+      const peer = new Peer(`aq-room-${pin}`, { debug: 0, config: PEER_ICE_CONFIG });
+      state.peer = peer;
+
+      peer.on("open", () => {
+        btn.disabled = false;
+        btn.textContent = "Create Live Room";
+        state.mode = "host";
+        state.backendMode = "peer";
+        const room = {
+          pin,
+          questions,
+          state: "lobby",
+          currentIndex: -1,
+          questionStartedAt: null,
+          questionEndsAt: null,
+          timerHandle: null,
+          players: new Map(),
+          answers: new Map(),
+          questionStats: []
+        };
+        state.peerHost = room;
+
+        peer.on("connection", (conn) => {
+          conn.on("data", (msg) => {
+            if (msg && typeof msg === "object") {
+              handlePeerStudentMessage(room, conn, msg);
+            }
+          });
+          conn.on("close", () => {
+            if (conn._playerId && room.players.has(conn._playerId)) {
+              const p = room.players.get(conn._playerId);
+              if (p.conn === conn) {
+                p.conn = null;
+                peerBroadcastPlayers(room);
+              }
+            }
+          });
+        });
+
+        handleServerMessage({
+          type: "host_ready",
+          pin,
+          totalQuestions: questions.length,
+          players: []
+        });
+      });
+
+      peer.on("error", (err) => {
+        if (err && err.type === "unavailable-id" && attemptsLeft > 0) {
+          peer.destroy();
+          tryOpen(attemptsLeft - 1);
+          return;
+        }
+        btn.disabled = false;
+        btn.textContent = "Create Live Room";
+        alert("Could not initialize live room signaling. Please try again.");
+      });
+    };
+
+    tryOpen(5);
+  }
+
+  function joinPeerRoom(pin, name, savedPlayerId) {
+    if (typeof Peer === "undefined") {
+      showJoinError("PeerJS could not load. Please check your internet connection.");
+      $("joinSubmitBtn").disabled = false;
+      return;
+    }
+    cleanupPeer();
+    const peer = new Peer({ debug: 0, config: PEER_ICE_CONFIG });
+    state.peer = peer;
+    let settled = false;
+
+    const failJoin = (msg) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeoutId);
+      showJoinError(msg);
+      $("joinSubmitBtn").disabled = false;
+      cleanupPeer();
+    };
+
+    const timeoutId = setTimeout(() => {
+      failJoin(`Could not connect to room ${pin}. Verify the 6-digit PIN and ensure the Host Lobby is open.`);
+    }, 10000);
+
+    peer.on("open", () => {
+      const conn = peer.connect(`aq-room-${pin}`, { reliable: true });
+      state.peerConn = conn;
+
+      conn.on("open", () => {
+        settled = true;
+        clearTimeout(timeoutId);
+        conn.send({ type: "student_join", pin, name, playerId: savedPlayerId });
+      });
+
+      conn.on("data", (msg) => {
+        if (msg && typeof msg === "object") {
+          handleServerMessage(msg);
+        }
+      });
+
+      conn.on("close", () => {
+        if (!settled) {
+          failJoin(`Connection to room ${pin} closed.`);
+        }
+      });
+    });
+
+    peer.on("error", (err) => {
+      if (err && err.type === "peer-unavailable") {
+        failJoin(`No live room found with PIN ${pin}. Ask your host to open Create Live Room.`);
+      } else {
+        failJoin("Unable to reach live room signaling. Please retry.");
+      }
+    });
   }
 
   function handleServerMessage(msg) {
@@ -277,10 +802,18 @@
 
   // ==================== HOST LOBBY ====================
   async function createHostRoom() {
+    if (state.backendMode === "peer") {
+      await createPeerHostRoom();
+      return;
+    }
     try {
       const res = await fetch("./api/rooms", { method: "POST" });
-      if (!res.ok) throw new Error("No backend");
+      const contentType = res.headers.get("content-type") || "";
+      if (!res.ok || !contentType.includes("application/json")) {
+        throw new Error("No backend");
+      }
       const data = await res.json();
+      state.backendMode = "node";
       state.mode = "host";
       state.pin = data.pin;
       state.hostSecret = data.hostSecret;
@@ -288,13 +821,14 @@
         wsSend({ type: "host_connect", pin: data.pin, hostSecret: data.hostSecret });
       });
     } catch {
-      alert("Live multiplayer rooms require running the Node.js server (`npm start` or Render/Railway). You can use Solo Practice Mode directly on static hosting!");
+      state.backendMode = "peer";
+      await createPeerHostRoom();
     }
   }
 
   function renderHostLobby(players) {
     $("hostPinDisplay").textContent = `${state.pin.slice(0, 3)} ${state.pin.slice(3)}`;
-    const joinUrl = `${location.origin}/?pin=${state.pin}`;
+    const joinUrl = `${getBaseUrl()}?pin=${state.pin}`;
     $("hostJoinUrl").textContent = joinUrl;
 
     const lanHint = $("hostLanHint");
@@ -831,6 +1365,7 @@
       state.ws.close();
       state.ws = null;
     }
+    cleanupPeer();
     state.mode = "landing";
     state.pin = null;
     state.hostSecret = null;
@@ -844,7 +1379,7 @@
     loadServerInfo();
   }
 
-  $("joinForm").addEventListener("submit", (e) => {
+  $("joinForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     showJoinError("");
     const pin = $("pinInput").value.trim();
@@ -873,6 +1408,15 @@
       savedPlayerId = null;
     }
 
+    if (!state.backendMode) {
+      await loadServerInfo();
+    }
+
+    if (state.backendMode === "peer") {
+      joinPeerRoom(pin, name, savedPlayerId);
+      return;
+    }
+
     openWebSocket(() => {
       wsSend({ type: "student_join", pin, name, playerId: savedPlayerId });
     });
@@ -882,7 +1426,7 @@
   $("soloStartBtn").addEventListener("click", startSoloPractice);
 
   $("copyJoinLinkBtn").addEventListener("click", async () => {
-    const url = `${location.origin}/?pin=${state.pin}`;
+    const url = `${getBaseUrl()}?pin=${state.pin}`;
     try {
       await navigator.clipboard.writeText(url);
       $("copyJoinLinkBtn").textContent = "Copied!";

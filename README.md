@@ -29,5 +29,5 @@ npm start
 - Students on the same Wi-Fi/LAN can open the displayed network URL (`http://<your-ip>:3000`), type the 6-digit PIN + their name, and play live.
 
 ## Hosting Notes
-- **Full Multiplayer (Node.js + WebSockets):** Deploy to any Node host (Render, Railway, Fly.io, etc.) with `npm start`.
-- **Static GitHub Pages (Solo Practice Mode):** Served directly from `main` / `/ (root)` via `index.html` and `questions.json` fallback so **Solo Practice Mode** runs directly on GitHub Pages.
+- **GitHub Pages (Serverless Live Multiplayer + Solo Mode):** Served directly from `main` / `/ (root)`. Uses PeerJS WebRTC DataChannels so **Create Live Room** and **Student Join** work directly on GitHub Pages without a backend server, alongside **Solo Practice Mode**.
+- **Local / LAN Node.js Server (Offline Classroom Wi-Fi):** Run `npm start` to use the local Express + WebSocket server.
