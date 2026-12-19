@@ -1,0 +1,182 @@
+[
+  {
+    "id": 1,
+    "topic": "2017 Research Paper",
+    "question": "Which landmark 2017 research paper introduced the Transformer architecture?",
+    "codeSnippet": "Vaswani et al., Google Brain / Google Research (2017)",
+    "options": [
+      "Language Models are Few-Shot Learners",
+      "Attention Is All You Need",
+      "Deep Residual Learning for Image Recognition",
+      "Sequence to Sequence Learning with Neural Networks"
+    ],
+    "correctIndex": 1,
+    "timeLimit": 20,
+    "explanation": "Published in 2017 by Vaswani et al. at Google, 'Attention Is All You Need' introduced the Transformer architecture that powers modern LLMs."
+  },
+  {
+    "id": 2,
+    "topic": "LLM Basics · GPT",
+    "question": "What is the full form of GPT?",
+    "codeSnippet": "Model Family: GPT (Decoder-only Transformer)",
+    "options": [
+      "General Purpose Technology",
+      "Guided Processing Transformer",
+      "Generative Pre-trained Transformer",
+      "Global Parameter Training"
+    ],
+    "correctIndex": 2,
+    "timeLimit": 20,
+    "explanation": "GPT stands for Generative Pre-trained Transformer—a decoder-based Transformer pre-trained on large text corpora to generate text autoregressively."
+  },
+  {
+    "id": 3,
+    "topic": "LLM Basics · BERT",
+    "question": "What is the full form of BERT?",
+    "codeSnippet": "Model Family: BERT (Encoder-only Transformer)",
+    "options": [
+      "Bidirectional Encoder Representations from Transformers",
+      "Binary Embedded Recurrent Transformer",
+      "Balanced Evaluation and Reasoning Tool",
+      "Backpropagated Encoding for Retrieval Tasks"
+    ],
+    "correctIndex": 0,
+    "timeLimit": 20,
+    "explanation": "BERT stands for Bidirectional Encoder Representations from Transformers, designed to understand context from both left and right sides of a token simultaneously."
+  },
+  {
+    "id": 4,
+    "topic": "Prompt Framework · Role",
+    "question": "In the Role · Context · Task · Control · Output framework, why do we define a Role?",
+    "codeSnippet": "Role: \"Act as an embedded systems engineer reviewing C firmware.\"",
+    "options": [
+      "To reduce the token length of the model's response to zero",
+      "To set the model's persona, domain expertise, perspective, and tone",
+      "To permanently retrain the model's neural network weights",
+      "To encrypt the prompt before sending it to the server"
+    ],
+    "correctIndex": 1,
+    "timeLimit": 20,
+    "explanation": "Assigning a Role primes the LLM to adopt the vocabulary, level of rigor, and reasoning style expected from that persona."
+  },
+  {
+    "id": 5,
+    "topic": "Prompt Framework · Context",
+    "question": "In a structured prompt, what does the Context section provide?",
+    "codeSnippet": "Context: \"Target audience: 2nd-year engineering students in an AI lab.\"",
+    "options": [
+      "Only the file extension of the final download",
+      "Background information, audience details, or source data needed to ground the answer",
+      "The hardware GPU specifications of the user's laptop",
+      "A random seed used to disable self-attention"
+    ],
+    "correctIndex": 1,
+    "timeLimit": 20,
+    "explanation": "Context gives the model the situational background (who it's for, project details, or reference text) so it doesn't have to guess."
+  },
+  {
+    "id": 6,
+    "topic": "Prompt Framework · Task",
+    "question": "Which part of the Role · Context · Task · Control · Output framework states the exact action the AI must perform?",
+    "codeSnippet": "Action Verbs: \"Summarize...\", \"Compare...\", \"Generate 5 test cases...\"",
+    "options": [
+      "Role",
+      "Context",
+      "Task",
+      "Control"
+    ],
+    "correctIndex": 2,
+    "timeLimit": 20,
+    "explanation": "The Task specifies the core objective using clear action verbs (e.g., Summarize, Debug, Compare, or Generate) so the model knows exactly what to do."
+  },
+  {
+    "id": 7,
+    "topic": "Prompt Framework · Control",
+    "question": "What is the purpose of the Control component in prompt engineering?",
+    "codeSnippet": "Control: \"Keep under 120 words. Do not invent citations or APIs.\"",
+    "options": [
+      "Setting guardrails, constraints, limits, and rules (e.g., word count or 'do not invent facts')",
+      "Controlling the monitor brightness on the student's device",
+      "Replacing the Transformer's softmax layer with a loop",
+      "Naming the author of the 2017 Transformer paper"
+    ],
+    "correctIndex": 0,
+    "timeLimit": 25,
+    "explanation": "Control defines the boundaries—such as length limits, tone restrictions, forbidden assumptions, or sticking strictly to provided data."
+  },
+  {
+    "id": 8,
+    "topic": "Prompt Framework · Output",
+    "question": "Which prompt instruction is an example of specifying the Output component?",
+    "codeSnippet": "Prompt Building Block: Output Specification",
+    "options": [
+      "\"You are a senior database architect.\"",
+      "\"Return the result as a valid JSON array with keys: name, complexity, and use_case.\"",
+      "\"Our college lab has 60 second-year engineering students.\"",
+      "\"Avoid using overly complex mathematical jargon.\""
+    ],
+    "correctIndex": 1,
+    "timeLimit": 25,
+    "explanation": "Output dictates the exact structure and format of the response (JSON, Markdown table, bullet points, code snippet, etc.) so it's immediately usable."
+  },
+  {
+    "id": 9,
+    "topic": "Engineering Workflow · Whiteboarding",
+    "question": "What is whiteboarding when designing an engineering solution or AI prompt workflow?",
+    "codeSnippet": "Problem -> Sketch Components & Flow -> Edge Cases -> Build & Prompt",
+    "options": [
+      "Erasing all model parameters after every conversation",
+      "Visually sketching and mapping out the problem, components, flow, and edge cases before building",
+      "Switching an IDE from dark theme to light theme",
+      "Running brute-force grid search on production servers"
+    ],
+    "correctIndex": 1,
+    "timeLimit": 20,
+    "explanation": "Whiteboarding helps engineers clarify requirements, break down logic, design the prompt/system structure, and spot edge cases on a board or canvas before writing final code or prompts."
+  },
+  {
+    "id": 10,
+    "topic": "Applied Prompt Engineering",
+    "question": "Look at this prompt: 'Act as a QA engineer (1). For our Node.js quiz app (2), write 3 edge-case tests (3). Keep each under 20 words (4).' Which component is missing?",
+    "codeSnippet": "Framework: [Role] + [Context] + [Task] + [Control] + [ ? ]",
+    "options": [
+      "Role",
+      "Context",
+      "Control",
+      "Output format"
+    ],
+    "correctIndex": 3,
+    "timeLimit": 25,
+    "explanation": "It has Role (QA engineer), Context (our Node.js quiz app), Task (write 3 edge-case tests), and Control (under 20 words), but it hasn't specified the Output format (e.g., Markdown table, Jest code, or numbered list)."
+  },
+  {
+    "id": 11,
+    "topic": "Generative AI · Capabilities",
+    "question": "Generative AI can create text, code, audio, images, and video. Which of the following can it NOT create directly on its own?",
+    "codeSnippet": "Modalities: Text · Code · Audio · Images · Video -> [ ? ]",
+    "options": [
+      "Working Python, JavaScript, or SQL code",
+      "Synthetic speech, music, and sound effects",
+      "Short video clips and photorealistic images",
+      "Physical objects in the real world directly (without robotics or 3D-printing hardware)"
+    ],
+    "correctIndex": 3,
+    "timeLimit": 20,
+    "explanation": "Generative AI outputs digital tokens, audio waveforms, and pixels—it can write code, compose audio, and render video, but it cannot physically manufacture real-world objects without external hardware or robotics."
+  },
+  {
+    "id": 12,
+    "topic": "Generative AI · Basics",
+    "question": "What fundamentally distinguishes Generative AI from traditional Discriminative AI?",
+    "codeSnippet": "Discriminative: P(y | x)  vs.  Generative: P(x) / P(x, y)",
+    "options": [
+      "Generative AI learns patterns in data to create new original content, while Discriminative AI classifies or predicts labels",
+      "Generative AI can only process numeric spreadsheets and never text or images",
+      "Discriminative AI writes long essays while Generative AI only draws bounding boxes",
+      "Generative AI does not require any training data or neural networks"
+    ],
+    "correctIndex": 0,
+    "timeLimit": 25,
+    "explanation": "Discriminative models draw decision boundaries to classify inputs (e.g., spam vs. not spam). Generative AI learns the underlying data distribution so it can synthesize brand-new text, code, audio, images, or video."
+  }
+]

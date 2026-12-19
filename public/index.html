@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PromptQuiz — Foundations of Prompt Engineering Live Quiz</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button id="brandBtn" class="brand" type="button" title="Return to Home">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 28 28" fill="none">
+            <rect x="2" y="2" width="24" height="24" rx="7" fill="url(#brandGrad)" />
+            <circle cx="9" cy="10" r="2.2" fill="#fff" />
+            <circle cx="19" cy="10" r="2.2" fill="#fff" />
+            <circle cx="14" cy="19" r="2.4" fill="#fff" />
+            <path d="M9 10L19 10M9 10L14 19M19 10L14 19" stroke="#fff" stroke-width="1.7" stroke-linecap="round" opacity="0.85" />
+            <defs>
+              <linearGradient id="brandGrad" x1="2" y1="2" x2="26" y2="26" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#4F46E5" />
+                <stop offset="1" stop-color="#0EA5E9" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <strong>PromptQuiz</strong>
+          <span class="brand-sub">Foundations of Prompt Engineering &amp; GenAI · 12 Questions</span>
+        </span>
+      </button>
+
+      <div id="topbarStatus" class="topbar-status hidden">
+        <span id="topbarBadge" class="status-pill"></span>
+        <button id="leaveSessionBtn" class="btn btn-ghost btn-sm" type="button">Exit</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ==================== LANDING / JOIN VIEW ==================== -->
+    <section id="viewLanding" class="view active">
+      <div class="hero-header">
+        <div class="hero-pill">
+          <span class="dot-pulse"></span>
+          No Sign-up Required · Just Enter Your Name
+        </div>
+        <h1>Master <span class="gradient-text">Prompt Engineering</span> Foundations</h1>
+        <p class="hero-subtitle">
+          A clean, real-time 12-question engineering challenge covering Generative AI basics &amp;
+          capabilities, the 2017 Transformer paper, GPT &amp; BERT, Role–Context–Task–Control–Output, and Whiteboarding.
+        </p>
+      </div>
+
+      <div class="landing-grid">
+        <!-- Student Join Card -->
+        <div class="card card-elevated join-card">
+          <div class="card-header">
+            <span class="step-tag">Student Join</span>
+            <h2>Enter a Live Quiz</h2>
+            <p>Type the 6-digit PIN shown on your instructor's screen and your display name.</p>
+          </div>
+
+          <div id="activeRoomsBar" class="active-rooms-bar hidden"></div>
+
+          <form id="joinForm" class="stack-md" novalidate>
+            <div class="field">
+              <label for="pinInput">Game PIN</label>
+              <input
+                id="pinInput"
+                class="input input-mono input-lg"
+                type="text"
+                inputmode="numeric"
+                maxlength="6"
+                placeholder="e.g. 482910"
+                autocomplete="off"
+                required
+              />
+            </div>
+
+            <div class="field">
+              <label for="nameInput">Your Name</label>
+              <input
+                id="nameInput"
+                class="input input-lg"
+                type="text"
+                maxlength="24"
+                placeholder="Enter your name (e.g. Aarav)"
+                autocomplete="name"
+                required
+              />
+            </div>
+
+            <div id="joinError" class="alert alert-error hidden" role="alert"></div>
+
+            <button id="joinSubmitBtn" class="btn btn-primary btn-lg btn-full" type="submit">
+              Join Live Session
+              <span aria-hidden="true">→</span>
+            </button>
+          </form>
+        </div>
+
+        <!-- Secondary Modes Column -->
+        <div class="modes-col">
+          <div class="card mode-card">
+            <div class="mode-icon mode-icon-indigo">🎓</div>
+            <div class="mode-body">
+              <h3>Host a Live Class</h3>
+              <p>
+                Generate a 6-digit Game PIN for your classroom or lab. Students join from phones or laptops with just their name.
+              </p>
+              <button id="hostCreateBtn" class="btn btn-secondary" type="button">
+                Create Live Room
+              </button>
+            </div>
+          </div>
+
+          <div class="card mode-card">
+            <div class="mode-icon mode-icon-teal">⚡</div>
+            <div class="mode-body">
+              <h3>Solo Practice Mode</h3>
+              <p>
+                Practicing on your own? Run all 12 Prompt Engineering &amp; GenAI questions self-paced with instant explanations.
+              </p>
+              <button id="soloStartBtn" class="btn btn-outline" type="button">
+                Start Solo Practice
+              </button>
+            </div>
+          </div>
+
+          <div class="card spec-card">
+            <div class="spec-title">Topic Blueprint (12 Questions)</div>
+            <div class="spec-tags">
+              <span>2017 Paper</span>
+              <span>GPT</span>
+              <span>BERT</span>
+              <span>Role</span>
+              <span>Context</span>
+              <span>Task</span>
+              <span>Control</span>
+              <span>Output</span>
+              <span>Whiteboarding</span>
+              <span>Applied Prompt</span>
+              <span>GenAI Scope</span>
+              <span>GenAI Basics</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== HOST LOBBY VIEW ==================== -->
+    <section id="viewHostLobby" class="view">
+      <div class="card card-elevated lobby-banner">
+        <div class="lobby-pin-block">
+          <span class="eyebrow">Join with Game PIN</span>
+          <div id="hostPinDisplay" class="pin-display">------</div>
+          <div class="lobby-url-row">
+            <code id="hostJoinUrl" class="url-chip">http://localhost:3000</code>
+            <button id="copyJoinLinkBtn" class="btn btn-outline btn-sm" type="button">Copy Join Link</button>
+          </div>
+          <div id="hostLanHint" class="lan-hint hidden"></div>
+        </div>
+
+        <div class="lobby-actions">
+          <div class="player-counter">
+            <span id="hostLobbyCount" class="counter-num">0</span>
+            <span class="counter-label">Students Joined</span>
+          </div>
+          <button id="hostStartQuizBtn" class="btn btn-primary btn-lg" type="button">
+            Start Quiz (12 Questions) →
+          </button>
+        </div>
+      </div>
+
+      <div class="card roster-card">
+        <div class="roster-header">
+          <h3>Waiting Room Roster</h3>
+          <span class="muted-text">Students appear here live as they enter their name</span>
+        </div>
+        <div id="hostRosterGrid" class="roster-grid">
+          <div class="empty-state">
+            Waiting for students to join using PIN <strong id="hostEmptyPin">------</strong>…
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== STUDENT LOBBY VIEW ==================== -->
+    <section id="viewStudentLobby" class="view">
+      <div class="card card-elevated student-waiting-card">
+        <div id="studentBadgeDisplay" class="student-hero-badge"></div>
+        <h2>You're in!</h2>
+        <p class="muted-text">
+          See your name on the host screen? Hang tight — the quiz will begin shortly.
+        </p>
+
+        <div class="waiting-meta">
+          <span class="meta-chip">PIN: <strong id="studentLobbyPin">------</strong></span>
+          <span class="meta-chip"><strong id="studentLobbyCount">1</strong> in lobby</span>
+        </div>
+
+        <div id="studentClassmatesGrid" class="classmates-strip"></div>
+      </div>
+    </section>
+
+    <!-- ==================== QUIZ GAMEPLAY VIEW (HOST / STUDENT / SOLO) ==================== -->
+    <section id="viewQuiz" class="view">
+      <div class="quiz-hud">
+        <div class="hud-left">
+          <span id="quizProgressBadge" class="progress-badge">Q1 / 12</span>
+          <span id="quizTopicBadge" class="topic-badge">Topic</span>
+        </div>
+
+        <div class="hud-center">
+          <div class="timer-wrapper">
+            <div class="timer-bar-track">
+              <div id="timerBarFill" class="timer-bar-fill"></div>
+            </div>
+            <span id="timerText" class="timer-text">20s</span>
+          </div>
+        </div>
+
+        <div class="hud-right">
+          <span id="quizStatBadge" class="stat-badge">0 / 0 answered</span>
+          <button id="hostEndEarlyBtn" class="btn btn-outline btn-sm hidden" type="button">
+            End Timer
+          </button>
+        </div>
+      </div>
+
+      <div class="card card-elevated question-card">
+        <h2 id="questionText" class="question-text">Question loads here...</h2>
+        <pre id="questionSnippet" class="code-snippet hidden"><code></code></pre>
+
+        <div id="studentPersonalBanner" class="personal-banner hidden"></div>
+
+        <div id="optionsGrid" class="options-grid"></div>
+
+        <div id="answerLockedNotice" class="locked-notice hidden">
+          <span class="spinner-dot"></span>
+          Answer locked in! Waiting for classmates or timer…
+        </div>
+      </div>
+
+      <!-- Reveal Panel: Distribution + Explanation + Mini Leaderboard -->
+      <div id="revealPanel" class="reveal-grid hidden">
+        <div class="card reveal-explanation-card">
+          <div class="reveal-header">
+            <span class="eyebrow">Engineering Breakdown</span>
+            <span id="revealAccuracyPill" class="accuracy-pill"></span>
+          </div>
+          <p id="revealExplanation" class="explanation-text"></p>
+
+          <div class="distribution-section">
+            <div class="dist-title">Class Answer Distribution</div>
+            <div id="distributionBars" class="dist-bars"></div>
+          </div>
+        </div>
+
+        <div class="card reveal-leaderboard-card">
+          <div class="reveal-header">
+            <span class="eyebrow">Live Standings</span>
+            <span class="muted-text">Top 5</span>
+          </div>
+          <div id="miniLeaderboard" class="leaderboard-list"></div>
+
+          <div id="hostRevealActions" class="host-reveal-actions hidden">
+            <button id="hostNextBtn" class="btn btn-primary btn-lg btn-full" type="button">
+              Next Question →
+            </button>
+          </div>
+          <div id="soloRevealActions" class="host-reveal-actions hidden">
+            <button id="soloNextBtn" class="btn btn-primary btn-lg btn-full" type="button">
+              Next Question →
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== FINAL PODIUM / RESULTS VIEW ==================== -->
+    <section id="viewResults" class="view">
+      <div class="results-header">
+        <span class="step-tag">Quiz Complete</span>
+        <h2 id="resultsHeadline">Final Transformer Standings</h2>
+        <p id="resultsSubline" class="muted-text"></p>
+      </div>
+
+      <div id="personalSummaryCard" class="card card-elevated personal-summary hidden"></div>
+
+      <div id="podiumGrid" class="podium-grid"></div>
+
+      <div class="results-columns">
+        <div class="card">
+          <div class="roster-header">
+            <h3>Full Leaderboard</h3>
+            <div class="header-actions">
+              <button id="exportCsvBtn" class="btn btn-outline btn-sm hidden" type="button">
+                Export CSV
+              </button>
+              <button id="playAgainBtn" class="btn btn-primary btn-sm hidden" type="button">
+                Play Again
+              </button>
+              <button id="resultsHomeBtn" class="btn btn-ghost btn-sm" type="button">
+                Back to Home
+              </button>
+            </div>
+          </div>
+          <div id="fullLeaderboardTable" class="full-leaderboard"></div>
+        </div>
+
+        <div class="card">
+          <div class="roster-header">
+            <h3>Question Accuracy</h3>
+            <span class="muted-text">Class performance by concept</span>
+          </div>
+          <div id="questionBreakdownList" class="breakdown-list"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="./app.js"></script>
+</body>
+</html>
