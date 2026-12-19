@@ -30,4 +30,4 @@ npm start
 
 ## Hosting Notes
 - **Full Multiplayer (Node.js + WebSockets):** Deploy to any Node host (Render, Railway, Fly.io, etc.) with `npm start`.
-- **Static GitHub Pages (Solo Practice Mode):** Includes `.github/workflows/pages.yml` and `./public/questions.json` fallback so **Solo Practice Mode** runs directly on GitHub Pages when Pages source is set to **GitHub Actions**.
+- **Static GitHub Pages (Solo Practice Mode):** Served directly from `main` / `/ (root)` via `index.html` and `questions.json` fallback so **Solo Practice Mode** runs directly on GitHub Pages.

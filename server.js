@@ -10,7 +10,20 @@ const PORT = process.env.PORT || 3000;
 
 const app = express();
 app.use(express.json());
-app.use(express.static(path.join(__dirname, "public")));
+
+// Serve static frontend files from repo root (also compatible with GitHub Pages deploy-from-branch)
+const PUBLIC_FILES = {
+  "/": "index.html",
+  "/index.html": "index.html",
+  "/styles.css": "styles.css",
+  "/app.js": "app.js",
+  "/questions.json": "questions.json"
+};
+for (const [route, filename] of Object.entries(PUBLIC_FILES)) {
+  app.get(route, (req, res) => {
+    res.sendFile(path.join(__dirname, filename));
+  });
+}
 
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server });
